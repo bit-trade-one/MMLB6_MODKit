@@ -1,0 +1,1104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title>MODMAGIC "模型電光" Web設定ツール</title>
+  <style>
+    :root {
+      --bg: #f7f8fb;
+      --panel: #ffffff;
+      --accent: #2b6cb0;
+      --warn: #d97706;
+      --text: #0f172a;
+      --muted: #6b7280;
+      --border: #d4d7de;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding: 16px;
+    }
+    #app {
+      max-width: 1280px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    h1 { margin: 0 0 12px; font-size: 22px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      min-width: 280px;
+      flex: 1;
+    }
+    .panel-led {
+      display: flex;
+      flex-direction: column;
+      min-width: 350px;
+    }
+    .panel-config {
+      min-width: 500px;
+    }
+    .panel-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      /* flex: 1; */
+      min-width: 280px;
+    }
+    .panel-stack div {
+      width: 100%;
+      max-width: 360px;
+    }
+    .write-led-wrap {
+      margin-top: auto;
+    }
+    label { display: block; margin-top: 8px; font-size: 13px; }
+    select, input[type="number"], button {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      color: var(--text);
+    }
+    button {
+      cursor: pointer;
+      border-color: var(--accent);
+    }
+    button.warn { border-color: var(--warn); color: var(--warn); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .inline { display: flex; gap: 8px; }
+    .inline > * { flex: 1; }
+    .led-mask { display: grid; grid-template-columns: repeat(3, minmax(80px, 1fr)); gap: 6px; }
+    .led-mask label { display: flex; align-items: center; gap: 6px; margin: 0; }
+    #log {
+      height: 180px;
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+    .settings-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .settings-table th,
+    .settings-table td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+    .settings-table th {
+      background: #eef2f7;
+      text-align: left;
+      font-weight: 600;
+    }
+    .settings-table td:nth-child(1) {
+      text-align: right;
+    }
+    .settings-table td:nth-child(2) {
+      text-align: center;
+    }
+    .settings-table td:nth-child(3) {
+      text-align: right;
+    }
+    .settings-table input[type="checkbox"] {
+      transform: scale(1.05);
+    }
+    small { color: var(--muted); }
+</style>
+</head>
+<body>
+  <div id="app">
+  <h1>MODMAGIC "模型電光" Web設定ツール <small>ver0.0.8</small></h1>
+
+  <div class="row">
+    <div class="panel-stack">
+      <div class="panel">
+        <div class="inline">
+          <button id="connectBtn">デバイス接続</button>
+          <button id="reloadBtn">設定を再読込</button>
+        </div>
+        <label>ステータス <small id="statusDetail"></small></label>
+        <div id="status">未接続</div>
+        <label>FW Version</label>
+        <div id="fwVersion">-</div>
+      </div>
+
+      <div class="panel">
+        <label>SW設定</label>
+        <select id="swSelect">
+          <option value="0">設定なし</option>
+          <option value="1">ONのとき点灯</option>
+          <option value="2">OFFのとき点灯</option>
+          <option value="3">ONの度にON/OFF反転</option>
+          <option value="4">OFFの度にON/OFF反転</option>
+        </select>
+        <p>
+          <button id="writeSwBtn" style="margin-top: 10px; width: 100%;">設定</button>
+        </p>
+      </div>
+    </div>
+
+    <div class="panel panel-led" style="height: 38em;">
+      <label>出力設定</label>
+      <div class="inline">
+        <select id="outputSelect"></select>
+        <select id="patternSelect"></select>
+      </div>
+
+      <div id="patternFields" style="margin-top: 10px;"></div>
+      <div class="write-led-wrap">
+        <button id="writeLedBtn" style="margin-top: 10px; width: 100%;">設定</button>
+      </div>
+    </div>
+
+    <div class="panel panel-config" style="flex: 2;">
+      <div style="font-weight: 600; margin-bottom: 8px;">設定リスト</div>
+      <div style="overflow: auto;">
+        <table class="settings-table">
+          <thead>
+            <tr>
+              <th style="width: 3em;">No.</th>
+              <th style="width: 4em;">有効</th>
+              <th style="width: 10em;">パターン</th>
+              <th>設定値</th>
+            </tr>
+          </thead>
+          <tbody id="settingsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="panel" style="margin-top: 12px;">
+    <div class="inline" style="align-items:center; margin-bottom: 8px;">
+      <button id="exportBtn" style="max-width:160px;">ファイルエクスポート</button>
+      <button id="importBtn" style="max-width:160px;">ファイルインポート</button>
+      <button id="initBtn" class="warn" style="max-width:120px;">設定値初期化</button>
+    </div>
+    <input type="file" id="importFile" accept=".dat" style="display:none;">
+    <details>
+      <summary>トラブルシューティング用ログ出力<small>（クリックで開きます）</small></summary>
+      <div class="inline" style="align-items:center;">
+        <div>ログ</div>
+        <button id="clearLogBtn" style="max-width:120px;">クリア</button>
+      </div>
+      <div id="log"></div>
+    </details>
+  </div>
+
+  <div style="margin-top: 1em;">
+    <p>動作環境: Windows, macOS コンピューター上のGoogle Chrome（※iOS/Android系のタブレットやスマホでは動作しません）</p>
+    <p>
+      Copyright © 2026 - BitTradeOne. <br>
+      MODMAGICは株式会社ビット・トレード・ワンが保有するプロダクトブランドです。
+    </p>
+    <p>
+      <b>デバッグ協力（敬称略）</b><br>
+      @itamitech / @Ryou_I_01
+    </p>
+    <p>
+      この設定Webツールはアルファテスト版です。ご意見や不具合報告はGoogleフォームにお寄せくださいませ。<br>
+      <a href="https://forms.gle/8gE1JcwsmN2tr8qM6" target="_blank">模型電光 MMLB6 設定Webツール ご報告フォーム</a>
+    </p>
+  </div>
+
+  </div>
+
+  <script>
+    "use strict";
+    const VID = 0x22ea;
+    const PID = 0x0088;
+    const OUTPUT_NUM = 6;
+    const EEPROM_SIZE = 9;
+    const LED_MASK_DEFAULT = 0x3f;
+    const SETTING_FILE_HEADER_SIZE = 16;
+    const SETTING_FILE_MODEL_NAME_SIZE = 16;
+    const SETTING_FILE_HEADER_TOTAL_SIZE_INDEX = 0;
+    const SETTING_FILE_HEADER_HEADER_SIZE_INDEX = 2;
+    const SETTING_FILE_HEADER_MODEL_NAME_SIZE_INDEX = 3;
+    const SETTING_FILE_HEADER_INPUT_SIZE_INDEX = 4;
+    const SETTING_FILE_HEADER_INPUT_NUM_INDEX = 5;
+    const SETTING_FILE_HEADER_OUTPUT_SIZE_INDEX = 6;
+    const SETTING_FILE_HEADER_OUTPUT_NUM_INDEX = 7;
+    const SETTING_FILE_HEADER = [
+      0x57, 0x01, 0x10, 0x10, 0x01, 0x01, 0x09, 0x06,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+    ];
+    const SETTING_FILE_MODEL_NAME = [
+      0x4d, 0x4d, 0x4c, 0x45, 0x44, 0x20, 0x20, 0x20,
+      0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20
+    ];
+    const DEFAULT_OUTPUTS = [
+      [0x01,0x00,0x00,0x14,0x00,0x00,0x00,0x00,0x00], // 点灯
+      [0x02,0x00,0x00,0x14,0xe8,0x03,0xe8,0x03,0x00], // 点滅
+      [0x03,0x00,0x00,0x14,0xe8,0x03,0xe8,0x03,0x00], // 明滅
+      [0x04,0x00,0x00,0x03,0x05,0x00,0x00,0x00,0x00], // ゆらぎ
+      [0x05,0x00,0x00,0x14,0x03,0x00,0x00,0x00,0x00], // 蛍光灯
+      [0x06,0x00,0x00,0x14,0x03,0x64,0x00,0xf4,0x01], // マズルフラッシュ
+    ];
+    const MAGIC = [0x55,0xaa,0xff,0xaa,0x55];
+
+    const PATTERNS = {
+      0: { name: "未設定", fields: [] },
+      1: { name: "ＯＮ", fields: [
+        initDelayField(), brightnessField()
+      ]},
+      2: { name: "点滅", fields: [
+        enableLoopField(), initDelayField(), brightnessField(),
+        field("onSec", "ON時間 [s] (0.02-30)", 0.02, 30, 1, 0.01),
+        field("offSec", "OFF時間 [s] (0.02-30)", 0.02, 30, 1, 0.01),
+      ]},
+      3: { name: "明滅", fields: [
+        enableLoopField(), initDelayField(), brightnessField(),
+        field("cycleSec", "明滅速度 [s] (0.02-30)", 0.02, 30, 1, 0.01),
+        field("offSec", "OFF時間 [s] (0.02-30)", 0.02, 30, 1, 0.01),
+      ]},
+      4: { name: "ゆらぎ", fields: [
+        enableLoopField(), initDelayField(),
+        field("strength", "強さ (1-5)", 1, 5, 3, 1),
+        field("speed", "速さ (0-10)", 1, 10, 5, 1),
+      ]},
+      5: { name: "蛍光灯", fields: [
+        enableLoopField(), initDelayField(), brightnessField(),
+        field("frequency", "頻度 (0-5)", 1, 5, 3, 1),
+      ]},
+      6: { name: "マズルフラッシュ", fields: [
+        enableLoopField(), initDelayField(), brightnessField(),
+        field("count", "点射数 (1-100)", 1, 100, 5, 1),
+        field("flashSec", "点射速度 [s] (0.02-30)", 0.02, 30, 0.1, 0.01),
+        field("intervalSec", "点射間隔 [s] (0.02-30)", 0.02, 30, 3, 0.01),
+      ]},
+      7: { name: "回転灯(3ch連動)", fields: [
+        enableLoopField(), initDelayField(), brightnessField(),
+        field("speed", "速さ (1-10)", 1, 10, 5, 1),
+      ]},
+    };
+
+    function field(key, label, min, max, def, step) { return { key, label, min, max, def, step }; }
+    //FIXME: 1回のみ動作、から、繰り返し、に切り替える
+    function enableLoopField() { return { key: "loop", label: "繰り返し", type: "checkbox", def: true }; }
+    function initDelayField() { return field("initDelay", "初期遅延時間 [s] (0-60)", 0, 60, 0, 1); }
+    function brightnessField() { return field("brightness", "輝度 (0-20)", 0, 20, 20, 1); }
+
+    // --- 状態 ---
+    let device = null;
+    let outputs = DEFAULT_OUTPUTS.map(b => [...b]);
+    let deviceOutputs = null;
+    let deviceLedMask = null;
+    let deviceSwType = null;
+    let swType = 0;
+    let ledMask = LED_MASK_DEFAULT;
+    let currentOutputIndex = 0;
+    const queue = [];
+    const waiters = [];
+
+    // --- DOM 取得 ---
+    const logEl = document.getElementById("log");
+    const statusEl = document.getElementById("status");
+    const reloadBtn = document.getElementById("reloadBtn");
+    const statusDetailEl = document.getElementById("statusDetail");
+    const fwEl = document.getElementById("fwVersion");
+    const swSelect = document.getElementById("swSelect");
+    const outputSelect = document.getElementById("outputSelect");
+    const patternSelect = document.getElementById("patternSelect");
+    const patternFieldsEl = document.getElementById("patternFields");
+    const settingsTableBody = document.getElementById("settingsTableBody");
+    const exportBtn = document.getElementById("exportBtn");
+    const importBtn = document.getElementById("importBtn");
+    const initBtn = document.getElementById("initBtn");
+    const importFileEl = document.getElementById("importFile");
+    const writeSwBtn = document.getElementById("writeSwBtn");
+    const writeLedBtn = document.getElementById("writeLedBtn");
+
+    // --- UI 初期化 ---
+    function initUI() {
+      setWriteButtonsEnabled(false);
+      outputSelect.innerHTML = "";
+      for (let i = 0; i < OUTPUT_NUM; i++) {
+        const o = document.createElement("option");
+        o.value = i;
+        o.textContent = `LED${i + 1}`;
+        outputSelect.appendChild(o);
+      }
+      patternSelect.innerHTML = "";
+      Object.entries(PATTERNS).forEach(([k, v]) => {
+        const o = document.createElement("option");
+        o.value = k;
+        o.textContent = `${v.name}`;
+        patternSelect.appendChild(o);
+      });
+      swSelect.value = String(swType);
+      renderOutputForm(0);
+      renderLedMask();
+      initSettingsTable();
+      renderSettingsTable();
+    }
+
+    function renderLedMask() {
+      if (!settingsTableBody) return;
+      [...settingsTableBody.querySelectorAll("input[type=checkbox]")].forEach(cb => {
+        const idx = Number(cb.dataset.index);
+        cb.checked = !!(ledMask & (1 << idx));
+      });
+    }
+
+    function renderOutputForm(outIndex) {
+      currentOutputIndex = outIndex;
+      outputSelect.value = String(outIndex);
+      const raw = outputs[outIndex] || DEFAULT_OUTPUTS[outIndex];
+      const decoded = decodeOutput(raw);
+      patternSelect.value = decoded.type;
+      patternFieldsEl.innerHTML = "";
+      const meta = PATTERNS[decoded.type] || PATTERNS[0];
+      meta.fields.forEach(f => {
+        const wrap = document.createElement("div");
+        const label = document.createElement("label");
+        label.textContent = f.label;
+        if (f.type === "checkbox") {
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.id = `field-${f.key}`;
+          cb.checked = !!decoded[f.key];
+          // cb.checked = f.def ? true : false;
+          label.prepend(cb);
+          wrap.appendChild(label);
+        } else {
+          const input = document.createElement("input");
+          input.type = "number";
+          input.min = f.min;
+          input.max = f.max;
+          input.step = f.step;
+          input.id = `field-${f.key}`;
+          input.value = decoded[f.key] ?? f.def ?? 0;
+          wrap.appendChild(label);
+          wrap.appendChild(input);
+        }
+        patternFieldsEl.appendChild(wrap);
+      });
+    }
+
+    function persistCurrentOutput() {
+      if (!Number.isInteger(currentOutputIndex)) return;
+      encodeOutput(currentOutputIndex);
+    }
+
+    // --- ログ ---
+    function log(msg) {
+      const line = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      logEl.textContent = `${line}\n${logEl.textContent}`.slice(0, 32768);
+    }
+
+    // --- HID イベント ---
+    function onReport(e) {
+      const data = new Uint8Array(e.data.buffer);
+      const cmd = data[0];
+      queue.push({ cmd, data });
+      resolveWaiters();
+      log(`IN cmd=0x${cmd.toString(16)} len=${data.length}`);
+    }
+
+    function resolveWaiters() {
+      for (let i = waiters.length - 1; i >= 0; i--) {
+        const w = waiters[i];
+        const idx = queue.findIndex(q => q.cmd === w.cmd);
+        if (idx >= 0) {
+          const item = queue.splice(idx, 1)[0];
+          waiters.splice(i, 1);
+          clearTimeout(w.timer);
+          w.resolve(item.data);
+        }
+      }
+    }
+
+    function waitForCommand(cmd, timeout = 1000) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          const idx = waiters.findIndex(w => w.cmd === cmd);
+          if (idx >= 0) waiters.splice(idx, 1);
+          reject(new Error(`timeout waiting 0x${cmd.toString(16)}`));
+        }, timeout);
+        waiters.push({ cmd, resolve, reject, timer });
+        resolveWaiters();
+      });
+    }
+
+    async function ensureDevice() {
+      if (!("hid" in navigator)) {
+        status("非対応環境です。", "非対応環境です。");
+        alert("この環境には対応していません。パソコン上のGoogle Chromeで開いてください。");
+        throw new Error("非対応環境です。");
+      }
+      if (device && device.opened) return device;
+      const existing = (await navigator.hid.getDevices()).find(d => d.vendorId === VID && d.productId === PID);
+      if (existing) {
+        device = existing;
+      } else {
+        const picked = await navigator.hid.requestDevice({ filters: [{ vendorId: VID, productId: PID }] });
+        device = picked[0];
+      }
+      if (!device.opened) {
+        await device.open();
+      }
+      device.addEventListener("inputreport", onReport);
+      status("接続完了", `path: ${device.productName || ""}`);
+      return device;
+    }
+
+    function status(text, detail = "") {
+      statusEl.textContent = text;
+      statusDetailEl.textContent = detail;
+    }
+
+    function setWriteButtonsEnabled(enabled) {
+      if (writeSwBtn) writeSwBtn.disabled = !enabled;
+      if (writeLedBtn) writeLedBtn.disabled = !enabled;
+      if (exportBtn) exportBtn.disabled = !enabled;
+      if (importBtn) importBtn.disabled = !enabled;
+      if (initBtn) initBtn.disabled = !enabled;
+      if (reloadBtn) reloadBtn.disabled = !enabled;
+      if (settingsTableBody) {
+        settingsTableBody.querySelectorAll("input[type=checkbox]").forEach(cb => {
+          cb.disabled = !enabled;
+        });
+      }
+    }
+
+    async function sendCommand(cmd, fill) {
+      const buf = new Uint8Array(64).fill(0xff);
+      buf[0] = cmd;
+      fill && fill(buf);
+      if (!device || !device.opened) throw new Error("device not open");
+      await device.sendReport(0, buf);
+      log(`OUT cmd=0x${cmd.toString(16)}`);
+    }
+
+    // --- データ変換 ---
+    function decodeOutput(raw) {
+      const [type, num, initDelay, bright, v1, v2, v3, v4, v5] = raw;
+      const loopOnce = num == 1;
+      const loop = !loopOnce;
+      const base = { type, loop: loop, initDelay, brightness: bright };
+      switch (type) {
+        case 2:
+          return { ...base, onSec: toWord(v1, v2) / 1000, offSec: toWord(v3, v4) / 1000 };
+        case 3:
+          return { ...base, cycleSec: toWord(v1, v2) / 1000, offSec: toWord(v3, v4) / 1000 };
+        case 4:
+          return { ...base, strength: bright, speed: v1 };
+        case 5:
+          return { ...base, frequency: v1 };
+        case 6:
+          return { ...base, count: v1, flashSec: toWord(v2, v3) / 1000, intervalSec: toWord(v4, v5) / 1000 };
+        case 7:
+          return { ...base, speed: v1 };
+        default:
+          return base;
+      }
+    }
+
+    function encodeOutput(outIndex) {
+      const type = Number(patternSelect.value);
+      const meta = PATTERNS[type] || PATTERNS[0];
+      const vals = {};
+      meta.fields.forEach(f => {
+        const el = document.getElementById(`field-${f.key}`);
+        if (!el) return;
+        if (f.type === "checkbox") vals[f.key] = el.checked;
+        else vals[f.key] = clamp(Number(el.value), f.min, f.max);
+      });
+      let arr = new Array(EEPROM_SIZE).fill(0);
+      arr[0] = type;
+      // NOTE: UIでは「繰り返し」のチェックボックスだが、バイト列としては「1回のみ動作」のフラグ
+      arr[1] = vals.loop ? 0 : 1;
+      arr[2] = vals.initDelay ?? 0;
+      switch (type) {
+        case 1: // ON
+          arr[3] = vals.brightness ?? 20;
+          break;
+        case 2: // 点滅
+          arr[3] = vals.brightness ?? 20;
+          setWord(arr, 4, vals.onSec ? Math.trunc(vals.onSec * 1000) : 1000);
+          setWord(arr, 6, vals.offSec ? Math.trunc(vals.offSec * 1000) : 1000);
+          break;
+        case 3: // 明滅
+          arr[3] = vals.brightness ?? 20;
+          setWord(arr, 4, vals.cycleSec ? Math.trunc(vals.cycleSec * 1000) : 1000);
+          setWord(arr, 6, vals.offSec ? Math.trunc(vals.offSec * 1000) : 1000);
+          break;
+        case 4: // ゆらぎ
+          arr[3] = vals.strength ?? 3;
+          arr[4] = vals.speed ?? 5;
+          break;
+        case 5: // 蛍光灯
+          arr[3] = vals.brightness ?? 20;
+          arr[4] = vals.frequency ?? 3;
+          break;
+        case 6: // マズルフラッシュ
+          arr[3] = vals.brightness ?? 20;
+          arr[4] = vals.count ?? 3;
+          setWord(arr, 5, vals.flashSec ? Math.trunc(vals.flashSec * 1000) : 100);
+          setWord(arr, 7, vals.intervalSec ? Math.trunc(vals.intervalSec * 1000) : 500);
+          break;
+        case 7: // 回転灯
+          arr[3] = vals.brightness ?? 20;
+          arr[4] = vals.speed ?? 5;
+          break;
+        default:
+          break;
+      }
+      outputs[outIndex] = arr;
+      return arr;
+    }
+
+    function buildDefaultOutput(type) {
+      const meta = PATTERNS[type] || PATTERNS[0];
+      const vals = {};
+      meta.fields.forEach(f => {
+        if (f.type === "checkbox") vals[f.key] = !!f.def;
+        else vals[f.key] = f.def ?? 0;
+      });
+      const arr = new Array(EEPROM_SIZE).fill(0);
+      arr[0] = type;
+      arr[1] = vals.loop ? 0 : 1;
+      arr[2] = vals.initDelay ?? 0;
+      switch (type) {
+        case 1:
+          arr[3] = vals.brightness ?? 20;
+          break;
+        case 2:
+          arr[3] = vals.brightness ?? 20;
+          setWord(arr, 4, vals.onSec ? Math.trunc(vals.onSec * 1000) : 1000);
+          setWord(arr, 6, vals.offSec ? Math.trunc(vals.offSec * 1000) : 1000);
+          break;
+        case 3:
+          arr[3] = vals.brightness ?? 20;
+          setWord(arr, 4, vals.cycleSec ? Math.trunc(vals.cycleSec * 1000) : 1000);
+          setWord(arr, 6, vals.offSec ? Math.trunc(vals.offSec * 1000) : 1000);
+          break;
+        case 4:
+          arr[3] = vals.strength ?? 3;
+          arr[4] = vals.speed ?? 5;
+          break;
+        case 5:
+          arr[3] = vals.brightness ?? 20;
+          arr[4] = vals.frequency ?? 3;
+          break;
+        case 6:
+          arr[3] = vals.brightness ?? 20;
+          arr[4] = vals.count ?? 3;
+          setWord(arr, 5, vals.flashSec ? Math.trunc(vals.flashSec * 1000) : 100);
+          setWord(arr, 7, vals.intervalSec ? Math.trunc(vals.intervalSec * 1000) : 500);
+          break;
+        case 7:
+          arr[3] = vals.brightness ?? 20;
+          arr[4] = vals.speed ?? 5;
+          break;
+        default:
+          break;
+      }
+      return arr;
+    }
+
+    function toWord(lo, hi) { return (hi << 8) | lo; }
+    function setWord(arr, idx, value) {
+      const v = clamp(Math.round(value), 0, 0xffff);
+      arr[idx] = v & 0xff;
+      arr[idx + 1] = (v >> 8) & 0xff;
+    }
+    function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+
+    function enforceNumberInput(el) {
+      const min = el.min !== "" ? Number(el.min) : null;
+      const max = el.max !== "" ? Number(el.max) : null;
+      // if (el.value === "" || el.value === "-" || el.value === "." || el.value === "-.") return;
+      const num = Number(el.value);
+      // if (Number.isNaN(num)) return;
+      let next = num;
+      if (min !== null && next < min) next = min;
+      if (max !== null && next > max) next = max;
+      if (next !== num) el.value = String(next);
+    }
+
+    function readLedMaskFromUI(root = settingsTableBody) {
+      if (!root) return ledMask;
+      let mask = 0;
+      root.querySelectorAll("input[type=checkbox]").forEach(cb => {
+        const idx = Number(cb.dataset.index);
+        if (cb.checked) mask |= (1 << idx);
+      });
+      ledMask = mask & 0x3f;
+      renderLedMask();
+      return ledMask;
+    }
+
+    function getStoredOutput(idx) {
+      return [...(outputs[idx] || DEFAULT_OUTPUTS[idx])];
+    }
+
+    function isRotationOutput(arr) {
+      return arr && arr[0] === 0x07;
+    }
+
+    function applyRotationPolicyForGroup(indices, triggerIdx = null) {
+      const group = indices.map(i => getStoredOutput(i));
+      const hasRotation = group.some(isRotationOutput);
+      const allRotation = group.every(isRotationOutput);
+      if (!hasRotation) return { mode: "none", indices, arrs: group };
+      if (allRotation) return { mode: "rotation", indices, arrs: group };
+
+      const triggerIsInGroup = triggerIdx !== null && indices.includes(triggerIdx);
+      const triggerArr = triggerIsInGroup ? getStoredOutput(triggerIdx) : null;
+      if (triggerArr) {
+        indices.forEach(i => outputs[i] = [...triggerArr]);
+        return {
+          mode: isRotationOutput(triggerArr) ? "rotation" : "sync",
+          indices,
+          arrs: indices.map(() => [...triggerArr])
+        };
+      }
+
+      const fallback = group.find(arr => !isRotationOutput(arr));
+      if (!fallback) return { mode: "rotation", indices, arrs: group };
+      indices.forEach(i => outputs[i] = [...fallback]);
+      return { mode: "sync", indices, arrs: indices.map(() => [...fallback]) };
+    }
+
+    function applyRotationPolicyForAll(triggerIdx = null) {
+      applyRotationPolicyForGroup([0, 1, 2], triggerIdx);
+      applyRotationPolicyForGroup([3, 4, 5], triggerIdx);
+    }
+
+    function initSettingsTable() {
+      if (!settingsTableBody) return;
+      settingsTableBody.innerHTML = "";
+      for (let i = 0; i < OUTPUT_NUM; i++) {
+        const tr = document.createElement("tr");
+        const ledCell = document.createElement("td");
+        ledCell.textContent = `${i + 1}`;
+        const enableCell = document.createElement("td");
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.disabled = true;
+        cb.dataset.index = i;
+        enableCell.appendChild(cb);
+        const patternNameCell = document.createElement("td");
+        patternNameCell.dataset.indexForPattern = i;
+        const settingCell = document.createElement("td");
+        settingCell.dataset.index = i;
+        tr.appendChild(ledCell);
+        tr.appendChild(enableCell);
+        tr.appendChild(patternNameCell);
+        tr.appendChild(settingCell);
+        settingsTableBody.appendChild(tr);
+      }
+    }
+
+    function formatOutputSummary(decoded) {
+      const meta = PATTERNS[decoded.type] || PATTERNS[0];
+      const patternName = [`${meta.name}`];
+      const parts = [];
+      if (decoded.type != 0 && decoded.type != 1) {
+        // 無効・点灯以外では、繰り返しか1回かを表示
+        parts.push(decoded.loop ? `繰り返し` : `1回`);
+        parts.push(`初期遅延時間[s]=${decoded.initDelay}`);
+      }
+      switch (decoded.type) {
+        case 1:
+          parts.push(`輝度=${decoded.brightness}`);
+          break;
+        case 2:
+          parts.push(`輝度=${decoded.brightness}`);
+          parts.push(`ON時間[s]=${decoded.onSec}`);
+          parts.push(`OFF時間[s]=${decoded.offSec}`);
+          break;
+        case 3:
+          parts.push(`輝度=${decoded.brightness}`);
+          parts.push(`明滅時間[s]=${decoded.cycleSec}`);
+          parts.push(`OFF時間[s]=${decoded.offSec}`);
+          break;
+        case 4:
+          parts.push(`強さ=${decoded.strength}`);
+          parts.push(`速さ=${decoded.speed}`);
+          break;
+        case 5:
+          parts.push(`輝度=${decoded.brightness}`);
+          parts.push(`頻度=${decoded.frequency}`);
+          break;
+        case 6:
+          parts.push(`輝度=${decoded.brightness}`);
+          parts.push(`点射数=${decoded.count}`);
+          parts.push(`点射速度[s]=${decoded.flashSec}`);
+          parts.push(`点射間隔[s]=${decoded.intervalSec}`);
+          break;
+        case 7:
+          parts.push(`輝度=${decoded.brightness}`);
+          parts.push(`速さ=${decoded.speed}`);
+          break;
+        default:
+          break;
+      }
+      return [ patternName, parts.join(" ") ];
+    }
+
+    function renderSettingsTable() {
+      if (!settingsTableBody) return;
+      for (let i = 0; i < OUTPUT_NUM; i++) {
+        const cellForPatternName = settingsTableBody.querySelector(`td[data-index-for-pattern="${i}"]`);
+        const cell = settingsTableBody.querySelector(`td[data-index="${i}"]`);
+        if (!cell) continue;
+        if (!deviceOutputs) {
+          cell.textContent = "（設定を読み込んでいません）";
+        } else {
+          const decoded = decodeOutput(deviceOutputs[i]);
+          const summaries = formatOutputSummary(decoded);
+          cellForPatternName.textContent = summaries[0];
+          cell.textContent = summaries[1];
+        }
+      }
+      if (deviceLedMask !== null) {
+        [...settingsTableBody.querySelectorAll("input[type=checkbox]")].forEach(cb => {
+          const idx = Number(cb.dataset.index);
+          cb.checked = !!(deviceLedMask & (1 << idx));
+        });
+      }
+      renderLedMask();
+    }
+
+    function buildSettingsFile(swVal, outputList) {
+      const header = new Uint8Array(SETTING_FILE_HEADER);
+      const model = new Uint8Array(SETTING_FILE_MODEL_NAME);
+      const total = header[SETTING_FILE_HEADER_TOTAL_SIZE_INDEX];
+      const buf = new Uint8Array(total);
+      let offset = 0;
+      buf.set(header, offset); offset += header.length;
+      buf.set(model, offset); offset += model.length;
+      buf[offset++] = swVal & 0xff;
+      for (let i = 0; i < OUTPUT_NUM; i++) {
+        const arr = outputList[i] || DEFAULT_OUTPUTS[i];
+        for (let j = 0; j < EEPROM_SIZE; j++) {
+          buf[offset++] = arr[j] & 0xff;
+        }
+      }
+      return buf;
+    }
+
+    function parseSettingsFile(buffer) {
+      const bs = new Uint8Array(buffer);
+      if (bs.length < SETTING_FILE_HEADER_SIZE + SETTING_FILE_MODEL_NAME_SIZE) {
+        throw new Error("ファイルサイズが不正です");
+      }
+      if (bs.length !== bs[SETTING_FILE_HEADER_TOTAL_SIZE_INDEX]) {
+        throw new Error("全サイズが一致しません");
+      }
+      if (bs[SETTING_FILE_HEADER_HEADER_SIZE_INDEX] !== SETTING_FILE_HEADER_SIZE ||
+          bs[SETTING_FILE_HEADER_MODEL_NAME_SIZE_INDEX] !== SETTING_FILE_MODEL_NAME_SIZE) {
+        throw new Error("ヘッダサイズが不正です");
+      }
+      const total = bs[SETTING_FILE_HEADER_HEADER_SIZE_INDEX] +
+        bs[SETTING_FILE_HEADER_MODEL_NAME_SIZE_INDEX] +
+        (bs[SETTING_FILE_HEADER_INPUT_SIZE_INDEX] * bs[SETTING_FILE_HEADER_INPUT_NUM_INDEX]) +
+        (bs[SETTING_FILE_HEADER_OUTPUT_SIZE_INDEX] * bs[SETTING_FILE_HEADER_OUTPUT_NUM_INDEX]);
+      if (bs[SETTING_FILE_HEADER_TOTAL_SIZE_INDEX] !== total) {
+        throw new Error("全サイズ計算が不正です");
+      }
+      if (bs[SETTING_FILE_HEADER_INPUT_NUM_INDEX] !== 1 ||
+          bs[SETTING_FILE_HEADER_OUTPUT_NUM_INDEX] !== OUTPUT_NUM) {
+        throw new Error("入出力数が一致しません");
+      }
+      if (bs[SETTING_FILE_HEADER_OUTPUT_SIZE_INDEX] !== EEPROM_SIZE) {
+        throw new Error("出力設定サイズが不正です");
+      }
+      let idx = bs[SETTING_FILE_HEADER_HEADER_SIZE_INDEX] + bs[SETTING_FILE_HEADER_MODEL_NAME_SIZE_INDEX];
+      const swVal = bs[idx++];
+      const out = [];
+      for (let i = 0; i < OUTPUT_NUM; i++) {
+        out[i] = [];
+        for (let j = 0; j < EEPROM_SIZE; j++) {
+          out[i][j] = bs[idx++];
+        }
+      }
+      return { swVal, outputs: out };
+    }
+
+    // --- 通信フロー ---
+    async function readVersion() {
+      await sendCommand(0x56);
+      const data = await waitForCommand(0x56, 1500);
+      const payload = data.subarray(1);
+      let end = payload.indexOf(0x00);
+      if (end === -1) end = payload.length;
+      const text = new TextDecoder().decode(payload.slice(0, end));
+      fwEl.textContent = text || "-";
+      log(`FW=${text}`);
+    }
+
+    async function readSettings() {
+      await sendCommand(0x30);
+      const data = await waitForCommand(0x30, 1500);
+      const payload = data.subarray(1);
+      const newOutputs = [];
+      for (let i = 0; i < OUTPUT_NUM; i++) {
+        const base = i * EEPROM_SIZE;
+        newOutputs[i] = [...payload.subarray(base, base + EEPROM_SIZE)];
+      }
+      outputs = newOutputs;
+      deviceOutputs = newOutputs.map(b => [...b]);
+      swType = payload[OUTPUT_NUM * EEPROM_SIZE] || 0;
+      ledMask = payload[OUTPUT_NUM * EEPROM_SIZE + 1] ?? LED_MASK_DEFAULT;
+      deviceSwType = swType;
+      deviceLedMask = ledMask;
+      swSelect.value = String(swType);
+      renderOutputForm(Number(outputSelect.value) || 0);
+      renderLedMask();
+      renderSettingsTable();
+      setWriteButtonsEnabled(true);
+      status("接続中", "設定読込完了");
+      log("設定読込完了");
+    }
+
+    async function writeSw() {
+      await ensureDevice();
+      const val = Number(swSelect.value);
+      await sendCommand(0x31, (buf) => {
+        MAGIC.forEach((m, idx) => buf[1 + idx] = m);
+        buf[6] = val & 0xff;
+      });
+      await waitForCommand(0x31, 1500);
+      log("SW書き込み完了");
+    }
+
+    async function writeOutputByIndex(idx, arr, mask) {
+      await ensureDevice();
+      await sendCommand(0x32, (buf) => {
+        MAGIC.forEach((m, mi) => buf[1 + mi] = m);
+        buf[6] = idx & 0xff;
+        arr.forEach((v, ai) => buf[7 + ai] = v);
+        buf[16] = mask;
+      });
+      await waitForCommand(0x32, 1500);
+      log(`出力${idx + 1} 書き込み完了`);
+    }
+
+    async function writeOutput(idx = currentOutputIndex) {
+      persistCurrentOutput();
+      const mask = readLedMaskFromUI();
+      const group = idx < 3 ? [0, 1, 2] : [3, 4, 5];
+      const policy = applyRotationPolicyForGroup(group, idx);
+      if (policy.mode === "none") {
+        await writeOutputByIndex(idx, getStoredOutput(idx), mask);
+      } else {
+        for (let i = 0; i < policy.indices.length; i++) {
+          await writeOutputByIndex(policy.indices[i], policy.arrs[i], mask);
+        }
+      }
+    }
+
+    async function writeAllOutputs() {
+      persistCurrentOutput();
+      const mask = readLedMaskFromUI();
+      applyRotationPolicyForAll(currentOutputIndex);
+      for (let i = 0; i < OUTPUT_NUM; i++) {
+        const arr = getStoredOutput(i);
+        await writeOutputByIndex(i, arr, mask);
+      }
+      log("全LED書き込み完了");
+    }
+
+    async function writeDefault() {
+      await ensureDevice();
+      swSelect.value = "0";
+      ledMask = LED_MASK_DEFAULT;
+      renderLedMask();
+      await writeSw();
+      for (let i = 0; i < OUTPUT_NUM; i++) {
+        outputs[i] = [...DEFAULT_OUTPUTS[i]];
+        outputSelect.value = i;
+        patternSelect.value = outputs[i][0];
+        renderOutputForm(i);
+        await writeOutput();
+      }
+      await readSettings();
+      log("デフォルト書き込み完了");
+    }
+
+    // --- イベント結線 ---
+    document.getElementById("connectBtn").addEventListener("click", async () => {
+      try {
+        await ensureDevice();
+        await readVersion();
+        await readSettings();
+        setWriteButtonsEnabled(true);
+      } catch (e) {
+        status("未接続", e.message);
+        log(`ERROR: ${e.message}`);
+        setWriteButtonsEnabled(false);
+      }
+    });
+
+    document.getElementById("reloadBtn").addEventListener("click", async () => {
+      try {
+        await ensureDevice();
+        await readVersion();
+        await readSettings();
+        setWriteButtonsEnabled(true);
+      } catch (e) {
+        log(`ERROR: ${e.message}`);
+        setWriteButtonsEnabled(false);
+      }
+    });
+
+    writeSwBtn.addEventListener("click", async () => {
+      try {
+        await writeSw();
+        await readSettings();
+      } catch (e) { log(`ERROR: ${e.message}`); }
+    });
+    writeLedBtn.addEventListener("click", async () => {
+      try {
+        await writeAllOutputs();
+        await readSettings();
+      } catch (e) { log(`ERROR: ${e.message}`); }
+    });
+    exportBtn.addEventListener("click", () => {
+      try {
+        if (!deviceOutputs || deviceSwType === null) {
+          alert("先に設定を読み込んでください。");
+          return;
+        }
+        const data = buildSettingsFile(deviceSwType, deviceOutputs);
+        const blob = new Blob([data], { type: "application/octet-stream" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "setting.dat";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        log("設定ファイルをエクスポートしました");
+      } catch (e) {
+        alert("エクスポートに失敗しました。");
+        log(`ERROR: ${e.message}`);
+      }
+    });
+
+    importBtn.addEventListener("click", () => {
+      importFileEl.value = "";
+      importFileEl.click();
+    });
+    importFileEl.addEventListener("change", async () => {
+      const file = importFileEl.files && importFileEl.files[0];
+      if (!file) return;
+      try {
+        const buffer = await file.arrayBuffer();
+        const parsed = parseSettingsFile(buffer);
+        const ok = confirm("ファイルを読み込みました。設定を書き換えますか？");
+        if (!ok) return;
+        await ensureDevice();
+        swType = parsed.swVal;
+        outputs = parsed.outputs.map(b => [...b]);
+        swSelect.value = String(swType);
+        renderOutputForm(Number(outputSelect.value) || 0);
+        await writeSw();
+        const mask = deviceLedMask ?? ledMask;
+        applyRotationPolicyForAll(currentOutputIndex);
+        for (let i = 0; i < OUTPUT_NUM; i++) {
+          await writeOutputByIndex(i, outputs[i], mask);
+        }
+        await readSettings();
+        log("設定ファイルをインポートしました");
+      } catch (e) {
+        alert("ファイル読み込み異常");
+        log(`ERROR: ${e.message}`);
+      }
+    });
+
+    initBtn.addEventListener("click", async () => {
+      try {
+        const ok = confirm("設定を初期値に書き換えますか？");
+        if (!ok) return;
+        await ensureDevice();
+        swType = 0;
+        outputs = DEFAULT_OUTPUTS.map(b => [...b]);
+        swSelect.value = "0";
+        renderOutputForm(Number(outputSelect.value) || 0);
+        await writeSw();
+        const mask = deviceLedMask ?? ledMask;
+        applyRotationPolicyForAll(currentOutputIndex);
+        for (let i = 0; i < OUTPUT_NUM; i++) {
+          await writeOutputByIndex(i, outputs[i], mask);
+        }
+        await readSettings();
+        log("設定を初期化しました");
+      } catch (e) {
+        log(`ERROR: ${e.message}`);
+      }
+    });
+
+    outputSelect.addEventListener("change", () => {
+      const next = Number(outputSelect.value);
+      persistCurrentOutput();
+      renderOutputForm(next);
+    });
+    patternSelect.addEventListener("change", () => {
+      const idx = currentOutputIndex;
+      const type = Number(patternSelect.value);
+      outputs[idx] = buildDefaultOutput(type);
+      renderOutputForm(idx);
+    });
+    patternFieldsEl.addEventListener("focusout", (e) => {
+      const el = e.target;
+      if (el && el.tagName === "INPUT" && el.type === "number") {
+        enforceNumberInput(el);
+      }
+    });
+    if (settingsTableBody) {
+      settingsTableBody.addEventListener("change", (e) => {
+        const target = e.target;
+        if (target && target.tagName === "INPUT" && target.type === "checkbox") {
+          readLedMaskFromUI(settingsTableBody);
+        }
+      });
+    }
+    document.getElementById("clearLogBtn").addEventListener("click", () => logEl.textContent = "");
+
+    navigator.hid.addEventListener("disconnect", (ev) => {
+      if (device && ev.device === device) {
+        status("未接続", "デバイスが外れました");
+        log("disconnect");
+        device = null;
+        deviceOutputs = null;
+        deviceSwType = null;
+        deviceLedMask = null;
+        fwEl.textContent = "-";
+        renderSettingsTable();
+        setWriteButtonsEnabled(false);
+      }
+    });
+    navigator.hid.addEventListener("connect", (ev) => {
+      if (ev.device.vendorId === VID && ev.device.productId === PID) {
+        log("デバイスが接続されました（再読込で利用可能）");
+      }
+    });
+
+    // --- 起動 ---
+    initUI();
+  </script>
+</body>
+</html>

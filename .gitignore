@@ -1,0 +1,24 @@
+# ファームのビルド出力（tools/build.sh）
+firmware/out_pa/
+firmware/out_nopa/
+*.o
+*.cof
+# MPLAB IDE でビルドしたときの出力・ビルド設定のキャッシュ
+firmware/LEDCtrl.hex
+firmware/LEDCtrl.map
+*.mcs
+
+# PC アプリのビルド出力・ユーザー設定
+app/bin/
+app/obj/
+flash/bin/
+flash/obj/
+*.suo
+*.user
+
+# 差分テストの作業フォルダ
+tools/difftest/work*/
+
+# Visual Studio の作業フォルダ、Python のキャッシュ
+.vs/
+__pycache__/

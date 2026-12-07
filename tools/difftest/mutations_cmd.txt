@@ -1,0 +1,16 @@
+		USBInHandle = HIDTxPacket(HID_EP4,(BYTE*)&ToSendDataBuffer[0],64);|		;|1
+	if(!HIDTxHandleBusy(USBInHandle))|	if(1)|1
+CMD_send_reply();|;|1
+CMD_send_reply();|;|2
+CMD_send_reply();|;|3
+CMD_send_reply();|;|4
+		&& ReceivedDataBuffer[4] == 0xAA|		&& ReceivedDataBuffer[4] == 0xAB|1
+		return 1;|		return 0;|1
+if(CMD_magic_ok())|if(1)|1
+if(CMD_magic_ok())|if(1)|2
+ToSendDataBuffer[1 + pio_fi] = ((BYTE *)eeprom_data)[pio_fi];|ToSendDataBuffer[pio_fi] = ((BYTE *)eeprom_data)[pio_fi];|1
+b_tmp = 1 + (OUTPUT_NUM * EEPROM_DATA_SIZE);|b_tmp = (OUTPUT_NUM * EEPROM_DATA_SIZE);|1
+WriteEEPROM(EEPROM_ADR_INPUT_TOP_ADR, eeprom_data_sw);|;|1
+led_on_checkbox = ReceivedDataBuffer[7+EEPROM_DATA_SIZE];|;|1
+ReceivedDataBuffer[6] < OUTPUT_NUM|ReceivedDataBuffer[6] <= OUTPUT_NUM|1
+UCON = 0x00;|;|1

@@ -1,0 +1,3 @@
+# テキストは UTF-8（C 系は BOM なし、C# は BOM あり）。確認: python -I tools/check_encoding.py
+# 改行は各ファイルのまま保存する（ソースは CRLF）。git に改行を変換させない
+* -text
