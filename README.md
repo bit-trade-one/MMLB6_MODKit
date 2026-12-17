@@ -228,7 +228,7 @@ python -I tools/modkit.py test led --cases 1000000 --seeds 1 2 3
 python -I tools/modkit.py mutate led
 ```
 
-`golden firmware` は pa と nopa を両方比較します。pa は C18 評価期限の影響を受けます。通常の `verify` は nopa を使います。テストの詳細は `tools/difftest/work_verify/` に出ます。同じフォルダで複数の検証を同時に走らせないでください。
+`golden firmware` と `verify` は、C18 評価期限後も使える実機用の nopa 版だけをビルドします。公開時の `LEDCtrl_pa.hex` は参考資料で、比較・更新・書き込みには使いません。テストの詳細は `tools/difftest/work_verify/` に出ます。同じフォルダで複数の検証を同時に走らせないでください。
 
 ## ライセンス
 

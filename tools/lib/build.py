@@ -99,10 +99,9 @@ def managed(target, kind=None, tmp=None, golden=False):
 
 def golden(target, save):
     if target in ('all', 'firmware'):
-        for mode in ('pa', 'nopa'):
-            ref = FW / 'golden' / f'LEDCtrl_{mode}.hex'
-            if firmware(mode).read_bytes() != ref.read_bytes():
-                raise RuntimeError(f'GOLDEN: DIFFERENT ({mode})')
+        ref = FW / 'golden/LEDCtrl_nopa.hex'
+        if firmware('nopa').read_bytes() != ref.read_bytes():
+            raise RuntimeError('GOLDEN: DIFFERENT (nopa)')
         print('GOLDEN: IDENTICAL')
     if target in ('all', 'app'):
         kinds = [os.environ['APP_MSBUILD']] if os.getenv('APP_MSBUILD') else list(msbuilds())

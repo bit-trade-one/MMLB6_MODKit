@@ -123,11 +123,27 @@ def check_framework():
     return f'release {release} {BUILTIN}'
 
 
+def check_git():
+    exe = git()
+    version = run([exe, '--version']).strip()
+    missing = []
+    for key in ('user.name', 'user.email'):
+        result = subprocess.run([exe, 'config', '--get', key], cwd=ROOT, capture_output=True)
+        if result.returncode not in (0, 1):
+            raise RuntimeError(f'cannot read Git configuration ({key})')
+        if result.returncode == 1 or not result.stdout.strip():
+            missing.append(key)
+    if missing:
+        print(f"INFO     Git identity: {', '.join(missing)} not configured "
+              "(per-command fallback: AGENTS.md 4.3)")
+    return f'{exe} {version}'
+
+
 def doctor():
     missing = 0
     print(f'OK       Python {sys.version.split()[0]} {sys.executable}')
     for name, check, hint in [
-        ('Git', lambda: f"{git()} {run([git(), '--version']).strip()}", 'winget install --id Git.Git -e'),
+        ('Git', check_git, 'winget install --id Git.Git -e'),
         ('clang', check_clang, 'winget install --id MartinStorsjo.LLVM-MinGW.UCRT -e'),
         ('MPLAB C18', check_c18, 'Install MPLAB C18 v3.47 with default components or set C18_DIR. https://www.microchip.com/en-us/development-tool/SW006011'),
         ('.NET Framework', check_framework, 'Install .NET Framework 4.8 or later 4.8.x from Microsoft'),

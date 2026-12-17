@@ -39,7 +39,7 @@
 1. 利用者と合意した仕様どおりに、ファームと設定アプリに新しいパターンが追加されている
 2. `python -I tools/modkit.py verify`（`--quick` なし）の最後の行が `VERIFY: PASS`
 3. 実機に書き込み、利用者が光り方と設定アプリの表示を確認して OK を出した
-4. 基準（`firmware/golden`、`app/golden`）を更新し、README のパターン一覧と `docs/` に記録した
+4. 実機用の基準（`firmware/golden/LEDCtrl_nopa.hex`）と `app/golden` を更新し、README のパターン一覧と `docs/` に記録した
 5. 作業の区切りごとに `main` にコミットしてある（4.3。**push はしない**）
 
 ---
@@ -96,6 +96,11 @@
 
 ### 4.3 作業の記録（Git）
 Git は、利用者にとっては「いつでも戻れるセーブポイント」です。操作はすべてエージェントが行い、利用者に Git のことを判断させないでください。
+- 最初の記録前に、作業フォルダで `git config --get user.name` と `git config --get user.email` を個別に確認する。値は画面やログに出さない。診断の `INFO Git identity` は未設定項目の案内で、作業を続けられる。
+  - 終了コード 1 または空白だけの値は未設定として、**不足する項目だけ**、各 `git commit` と `git tag` のサブコマンド直前に次のオプションを付ける。設定済みの値や環境変数は変更しない。設定の読み取りエラーは未設定と区別して原因を確認する。
+  - 名前が未設定なら `-c "user.name=MMLB6 MODKit User"`、メールが未設定なら `-c "user.email=modkit@example.invalid"`。両方未設定の例は `git -c "user.name=MMLB6 MODKit User" -c "user.email=modkit@example.invalid" commit -m "作業内容"`。両方設定済みなら通常どおり実行する。
+  - 仮の情報はそのコマンドにだけ適用し、グローバル設定にもリポジトリ設定にも保存しない。記録の履歴には残るので、履歴を公開する場合はその旨を伝える。
+  - 記録操作の終了コードを確認し、失敗したら原因を調べて再試行する。成功を確認できるまでは「記録しました」と伝えない。
 - **ブランチは作らず、`main` に直接コミットする**。利用者に確認せず、区切りのよいところで自動でコミットする
   - 例: 実装して `python -I tools/modkit.py verify --quick` が通ったとき、実機で直す前と直した後、実機で OK が出て仕上げたとき（4.10）
   - コミットメッセージは、何をしたかを日本語で短く書く（例: 「ダブルフラッシュを追加（テスト PASS、実機確認前）」）
@@ -159,7 +164,7 @@ WebHID 版にも追加すると決めた場合は、`webapp/MMLB6_index_webhid.h
 直したい点があれば 4.2 に戻ります。
 
 ### 4.10 仕上げ
-1. 基準を更新する: `Copy-Item firmware/out_nopa/LEDCtrl.hex firmware/golden/LEDCtrl_nopa.hex`、`python -I tools/modkit.py build firmware pa` のあと `Copy-Item firmware/out_pa/LEDCtrl.hex firmware/golden/LEDCtrl_pa.hex`、`python -I tools/modkit.py golden app --save`。そのあと `firmware/golden/README.txt` を更新する
+1. 基準を更新する: `Copy-Item firmware/out_nopa/LEDCtrl.hex firmware/golden/LEDCtrl_nopa.hex`、`python -I tools/modkit.py golden app --save`。そのあと `firmware/golden/README.txt` に実機用の確認結果を追記する。PA 版はビルドも基準の更新もしない
 2. README の「発光パターン」の表に追加し、仕様・テスト・実機確認の結果を `docs/<パターン名の英語>.md` に記録する（`docs/` が無ければ作る）
 3. `python -I tools/modkit.py verify` をもう一度実行して PASS を確認し、`main` にコミットしてタグ（例: `hw-verified-<バージョン>`）を付ける。利用者には「実機で確認できた版として記録しました」とだけ伝える（4.3）
 4. 利用者に、できたもの（`firmware/out_nopa/LEDCtrl.hex`、`app/bin/x86/Release/LED_Controller_for_Models_CT.exe`）の場所と、互換性の注意（6.6）を伝える
@@ -169,7 +174,7 @@ WebHID 版にも追加すると決めた場合は、`webapp/MMLB6_index_webhid.h
 ## 5. 絶対にしてはいけないこと
 
 - **0x1000 未満（ブートローダー領域）に書き込まない**。このブートローダーは書き込み先アドレスを確認しないので、書き込むとブートローダーが壊れ、PICkit がないと直せなくなる。書き込みは必ず `MMLB6_Flash.exe` で行う（0x1000〜0x3FFF だけを書き、範囲外のデータがある hex は書く前に拒否する）。ブートローダーと直接通信する独自のコードを書かない
-- **ブートローダー入りの完全版 hex（`*full*.hex`）や、出どころのわからない hex を書き込まない**。書き込んでよいのは、このリポジトリでビルドした `firmware/out_nopa/LEDCtrl.hex`、`firmware/golden/` の hex、`official/MMLB6_Ver005_20251110.hex` だけ
+- **ブートローダー入りの完全版 hex（`*full*.hex`）や、出どころのわからない hex を書き込まない**。書き込んでよいのは、このリポジトリでビルドした `firmware/out_nopa/LEDCtrl.hex`、`firmware/golden/LEDCtrl_nopa.hex`、`official/MMLB6_Ver005_20251110.hex` だけ
 - **設定ビット（コンフィグ）を書き換えない**（間違えると USB が動かなくなる）
 - **ファームに、フラッシュメモリ（プログラム領域）や設定ビットを書き換えるコードを入れない**。ブートローダーは自分の領域を守っておらず、ボード側の書き込み保護もかかっていないので、ファームのコードからはフラッシュの全領域が書けてしまう。バグ 1 つでブートローダーが消え、PICkit がないと直せなくなる。書き込みツールをどれだけ安全にしても、この経路は防げない。具体的には次を禁止する:
   - `tblwt` 系の命令（`_asm` 内の `tblwt` / `tblwtpostinc` など。テーブル書き込み）
@@ -217,7 +222,7 @@ WebHID 版にも追加すると決めた場合は、`webapp/MMLB6_index_webhid.h
 - それ以外の場所に入れた場合は、ビルドスクリプトを書き換えずに、`bin`・`h`・`lib` があるフォルダを `C18_DIR` に指定する（例: `$env:C18_DIR='D:\tools\mcc18'` で設定してから `python -I tools/modkit.py verify`）
 - 利用者が MPLAB IDE 8 でプロジェクト `firmware/LEDCtrl.mcp` を開く場合、その中のパス（`dir_inc`・`dir_lib`）は `C:\MCC18` のままになっている。C18 が別の場所にあれば、そこに書き換える（IDE の Project > Build Options > Project > Directories でも変えられる）。ビルドスクリプトは `.mcp` を使わないので、IDE を使わなければ変えなくてよい
 - C18 v3.47 の評価版は、60 日を過ぎると procedural abstraction（PA）最適化が使えなくなる。このリポジトリは、最初から PA を使わない（nopa）hex を実機用としているので影響はない
-- `python -I tools/modkit.py build firmware pa` は評価期間中だけの参考用
+- `python -I tools/modkit.py build firmware pa` は PA が利用できる場合だけの参考用。公開時の `LEDCtrl_pa.hex` は比較・更新・実機書き込みの対象外
 
 ### 6.4 設定アプリ（`app/Form1.cs`）
 - **C# 5 の範囲で書く**（`$"..."`、`?.`、`nameof`、`=>` で書くメソッド本体などは使えない。csproj の `LangVersion` は 5）
