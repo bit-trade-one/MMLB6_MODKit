@@ -1,5 +1,5 @@
 # Windows 標準の C# コンパイラ（C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe, C# 5）で作った exe の
-# 「ビルドするたびに変わる部分」を 0 にしてから SHA-256 を出す。tools/check_app_golden.sh から使う
+# 「ビルドするたびに変わる部分」を 0 にしてから SHA-256 を出す。python -I tools/modkit.py golden app から使う
 #   変わる部分（2026-12-03 に 2 回ビルドして比べて確認）:
 #     - PE ヘッダのビルド時刻（COFF TimeDateStamp）
 #     - メタデータの #GUID ヒープ（モジュールの ID = MVID）

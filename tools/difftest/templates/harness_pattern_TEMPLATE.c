@@ -1,7 +1,6 @@
 /* Template: test of one added light pattern (PC build of the firmware LED code, 1 ms per step).
    HOW TO USE (see AGENTS.md 4.5):
      1. Copy this file to tools/difftest/harness_pattern_<name>.c
-        and templates/run_pattern_TEMPLATE.sh to tools/difftest/run_pattern_<name>.sh (no edit needed in the .sh)
      2. Set PATTERN_TYPE below to the new OUTPUT_TYPE_<NAME>.
         If the new pattern is related to an existing one (same timing, same shape, ...), set REF_TYPE to that
         existing pattern: channel 1 then runs it with the same 9 bytes, and its output is passed to

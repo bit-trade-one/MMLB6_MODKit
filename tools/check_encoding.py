@@ -8,9 +8,9 @@
 import subprocess, sys, os, re
 
 BINARY = ('.png', '.ico', '.pdf', '.exe', '.hex', '.mcw', '.zip')
-root = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True).stdout.decode('utf-8').strip()   # パスに日本語があっても読めるように UTF-8 で読む
+root = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, check=True).stdout.decode('utf-8').strip()   # パスに日本語があっても読めるように UTF-8 で読む
 files = subprocess.run(['git', '-c', 'core.quotepath=false', 'ls-files', '-z'], cwd=root,
-                       capture_output=True).stdout.decode('utf-8').split('\0')
+                       capture_output=True, check=True).stdout.decode('utf-8').split('\0')
 bad = []
 for f in files:
     if not f or f.lower().endswith(BINARY):

@@ -163,14 +163,21 @@ AI エージェントに頼む場合は、エージェントがこの章の作�
 
 ### 必要なもの
 
-Git for Windows（Git Bash）、Python 3、LLVM-MinGW（clang。PC 上のテスト用。`winget install --id MartinStorsjo.LLVM-MinGW.UCRT -e`。Visual Studio は不要）、MPLAB C18 v3.47（インストール先は既定のままでよい。見つからない場所に入れたときは、環境変数 `C18_DIR` にそのフォルダを指定する）。
-確認: `powershell -ExecutionPolicy Bypass -File tools\doctor.ps1`（インストールはせず、足りないものと入れ方を表示する）。
+PowerShell でリポジトリのルートから実行します。Git Bash、Unix コマンド、pip パッケージは不要です。初回は Python が未導入でも環境診断から始められます。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\doctor.ps1
+python -I tools/modkit.py --help
+```
+
+必要なものは Git for Windows、Python 3.9 以上（標準ライブラリのみ）、.NET Framework 4.8 以上、LLVM-MinGW（clang。PC 上のテスト用。`winget install --id MartinStorsjo.LLVM-MinGW.UCRT -e`。Visual Studio は不要）、MPLAB C18 v3.47（インストール先は既定のままでよい。見つからない場所に入れたときは、環境変数 `C18_DIR` にそのフォルダを指定する）。
+診断は何もインストールしません。Python の導入直後に `python` が見つからないときは、PowerShell を開き直してください。
 置き場所の推奨は [2.2](#22-エージェントに頼む) と同じです（`C:\work\MMLB6_MODKit`）。
 
 ### ファームウェア
 
-```sh
-bash tools/build.sh firmware nopa   # 出力: firmware/out_nopa/LEDCtrl.hex（実機に書き込むのはこれ）
+```powershell
+python -I tools/modkit.py build firmware nopa   # 出力: firmware/out_nopa/LEDCtrl.hex（実機に書き込むのはこれ）
 ```
 
 - C18 評価版の期限後と同じ条件（`nopa` = procedural abstraction なし）でビルドします。
@@ -178,8 +185,8 @@ bash tools/build.sh firmware nopa   # 出力: firmware/out_nopa/LEDCtrl.hex（�
 
 ### 設定アプリ
 
-```sh
-bash tools/build_app.sh   # 出力: app/bin/x86/Release/LED_Controller_for_Models_CT.exe
+```powershell
+python -I tools/modkit.py build app   # 出力: app/bin/x86/Release/LED_Controller_for_Models_CT.exe
 ```
 
 - Visual Studio は不要です。Windows に標準で入っている MSBuild（C# 5）でビルドできます。Visual Studio 2022 があれば、そちらを使います。
@@ -188,8 +195,8 @@ bash tools/build_app.sh   # 出力: app/bin/x86/Release/LED_Controller_for_Model
 
 ### 書き込みツール
 
-```sh
-bash tools/build_flash.sh                                          # 出力: flash/bin/Release/MMLB6_Flash.exe
+```powershell
+python -I tools/modkit.py build flash                                          # 出力: flash/bin/Release/MMLB6_Flash.exe
 flash/bin/Release/MMLB6_Flash.exe status                           # つながっているか（通常 / ブートモード）
 flash/bin/Release/MMLB6_Flash.exe write firmware/out_nopa/LEDCtrl.hex
 ```
@@ -202,14 +209,26 @@ flash/bin/Release/MMLB6_Flash.exe write firmware/out_nopa/LEDCtrl.hex
 
 ### テスト
 
-```sh
-bash tools/verify_all.sh          # まとめて確認（数分）。最後の行が VERIFY: PASS ならよい
-bash tools/verify_all.sh --quick  # 作業の途中用（数十秒）
+```powershell
+python -I tools/modkit.py verify          # まとめて確認（数分）。最後の行が VERIFY: PASS ならよい
+python -I tools/modkit.py verify --quick  # 作業の途中用（数十秒）
 ```
 
 PC 上で、ファームの LED 処理・USB コマンド処理・設定の読み込みを、公開時点のファーム（`tools/difftest/baseline/`）と比べます。さらに、追加したパターンのテスト、頑丈さのテスト（追加・変更したパターンに、でたらめな設定値を入れても固まったり範囲外を読み書きしたりしないか）、テスト自体の検出力（わざとバグを入れて見つけられるか）も確認します。
 今あるパターンをわざと変えたときは、`tools/difftest/changed_patterns.txt` に番号と理由を書きます（そのパターンだけ比較から外れます。詳しくは `AGENTS.md` 6.8）。
 タイマ、割り込み、USB 通信は PC では確かめられないので、実機で確認します。
+
+### 個別の確認
+
+```powershell
+python -I tools/modkit.py encoding
+python -I tools/modkit.py golden firmware
+python -I tools/modkit.py golden app
+python -I tools/modkit.py test led --cases 1000000 --seeds 1 2 3
+python -I tools/modkit.py mutate led
+```
+
+`golden firmware` は pa と nopa を両方比較します。pa は C18 評価期限の影響を受けます。通常の `verify` は nopa を使います。テストの詳細は `tools/difftest/work_verify/` に出ます。同じフォルダで複数の検証を同時に走らせないでください。
 
 ## ライセンス
 

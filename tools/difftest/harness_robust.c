@@ -6,9 +6,9 @@
      - every output LED_Out_Duty[] stays in 0..100 in every 1 ms step
      - no out-of-range array index, no division by zero, no invalid shift
        (built with -fsanitize=bounds,integer-divide-by-zero,shift -fsanitize-trap=all: such a bug stops the
-        program, and run_robust.sh reports it as a crash)
-     - no endless loop (run_robust.sh stops the program after a time limit)
-   Build options (run_robust.sh sets them):
+        program, and runner.py reports it as a crash)
+     - no endless loop (runner.py stops the program after a time limit)
+   Build options (runner.py sets them):
      -DTARGET_MASK=0x...   bit n = pattern type n gets fully random bytes
    ASCII only. */
 #include <stdio.h>

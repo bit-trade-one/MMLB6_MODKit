@@ -1,4 +1,4 @@
-# ファームのビルド出力（tools/build.sh）
+# ファームのビルド出力（python -I tools/modkit.py build firmware）
 firmware/out_pa/
 firmware/out_nopa/
 *.o

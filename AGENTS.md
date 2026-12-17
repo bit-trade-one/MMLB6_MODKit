@@ -37,7 +37,7 @@
 
 次のすべてを満たしたら完成です。
 1. 利用者と合意した仕様どおりに、ファームと設定アプリに新しいパターンが追加されている
-2. `bash tools/verify_all.sh`（`--quick` なし）の最後の行が `VERIFY: PASS`
+2. `python -I tools/modkit.py verify`（`--quick` なし）の最後の行が `VERIFY: PASS`
 3. 実機に書き込み、利用者が光り方と設定アプリの表示を確認して OK を出した
 4. 基準（`firmware/golden`、`app/golden`）を更新し、README のパターン一覧と `docs/` に記録した
 5. 作業の区切りごとに `main` にコミットしてある（4.3。**push はしない**）
@@ -72,10 +72,10 @@
 1. PowerShell で `powershell -ExecutionPolicy Bypass -File tools\doctor.ps1` を実行する。何もインストールしない確認だけのスクリプトです。足りないものと、入れ方が表示されます
 2. 足りないものがあれば、3 章のとおり了承をもらってから winget で入れる。C18 は利用者に頼む
 3. もう一度 `doctor.ps1` を実行し、最後の行が `DOCTOR: OK` になることを確認する
-4. ツールとリポジトリが正しく動くかを、`bash tools/verify_all.sh --quick` で確認する（数十秒）。`VERIFY: PASS` になるはずです
+4. ツールとリポジトリが正しく動くかを、`python -I tools/modkit.py verify --quick` で確認する（数十秒）。`VERIFY: PASS` になるはずです
 
-- **シェルスクリプトは Git Bash で実行する**。PowerShell から実行するときは `& "C:\Program Files\Git\bin\bash.exe" tools/verify_all.sh` の形にする。PowerShell で単に `bash` と打つと、WSL の bash が動くことがある
-- インストール直後は、起動中のシェルの PATH にまだ反映されていません。`tools/env.sh`（`verify_all.sh` が読み込む）は、LLVM-MinGW（winget の入れ先）や Python などの標準のインストール先を自動で探します
+- PowerShell でリポジトリのルートから実行する。Python 3.9 以上の標準ライブラリを使用し、外部パッケージの導入は不要。
+- Python が PATH にないときは doctor.ps1 の Python command 欄に出たパスを使う。ツールの検索は診断とビルドで tools/lib/environment.py を共有する。
 - PC テスト用の C コンパイラは **LLVM-MinGW**（`winget install --id MartinStorsjo.LLVM-MinGW.UCRT -e`。ユーザー単位で入り、UAC は出ない）。C の実行時ライブラリを自前で持っているので、Visual Studio は要らない。公式の LLVM（`LLVM.LLVM`）は、リンクに Visual Studio のライブラリを使うので、Visual Studio がある PC でしか動かない。`doctor.ps1` は、実際に小さなプログラムをビルドして確かめる
 
 ### 4.2 仕様を決める（利用者の OK をもらう）
@@ -97,7 +97,7 @@
 ### 4.3 作業の記録（Git）
 Git は、利用者にとっては「いつでも戻れるセーブポイント」です。操作はすべてエージェントが行い、利用者に Git のことを判断させないでください。
 - **ブランチは作らず、`main` に直接コミットする**。利用者に確認せず、区切りのよいところで自動でコミットする
-  - 例: 実装して `verify_all.sh --quick` が通ったとき、実機で直す前と直した後、実機で OK が出て仕上げたとき（4.10）
+  - 例: 実装して `python -I tools/modkit.py verify --quick` が通ったとき、実機で直す前と直した後、実機で OK が出て仕上げたとき（4.10）
   - コミットメッセージは、何をしたかを日本語で短く書く（例: 「ダブルフラッシュを追加（テスト PASS、実機確認前）」）
 - **利用者に話すときは Git の用語を使わない**。次のように言い換える
   - コミットした → 「ここまでの作業を記録しました（いつでもこの状態に戻せます）」
@@ -111,38 +111,37 @@ Git は、利用者にとっては「いつでも戻れるセーブポイント�
 - `firmware/app.h`: `#define OUTPUT_TYPE_<名前> <番号>` を追加し、`OUTPUT_TYPE_MAX` を新しい番号にする
 - `firmware/main.c`: `ProcessIO` の LED 処理の `switch (eeprom_data_cp[TYPE_INDEX])` に `case` を追加する
 - バージョン表記 `c_version`（`main.c`）を、公式版と区別できる表記にする（6.7）。ファイル先頭の変更履歴も更新する。文字数が変わるときは `VERSION_STR_LEN` も直す
-- ビルド: `bash tools/build.sh firmware nopa`。最後の行の `fit=OK` と `margin`（空き容量）を確認する。**実機に書くのは nopa**
+- ビルド: `python -I tools/modkit.py build firmware nopa`。最後の行の `fit=OK` と `margin`（空き容量）を確認する。**実機に書くのは nopa**
 - 書き方の制約は 6.2
 
 ### 4.5 新しいパターンのテストを作る
 - `tools/difftest/templates/` のひな形をコピーして作る
-  - `run_pattern_TEMPLATE.sh` → `tools/difftest/run_pattern_<名前>.sh`（中身は変えなくてよい。先頭の説明だけ書き換える）
   - `harness_pattern_TEMPLATE.c` → `tools/difftest/harness_pattern_<名前>.c`。`PATTERN_TYPE` を設定し、2 つの `TODO`（`random_settings()` = 設定のばらつかせ方、`expected_duty()` = 毎ステップの正しい出力）を仕様から埋める。点灯しないとき（初期遅延中、回数を終えたとき、チェックボックスを外したとき）が 0 になることは、ひな形がすでに確かめる
   - 既存パターンと関係があるなら `REF_TYPE` にそのパターンを設定する。チャンネル 1 で同じ設定のまま動かし、その出力（`out_ref`）を使って比べられる（例:「明滅と同じタイミングで、明るさだけ変える」パターンなら `REF_TYPE = OUTPUT_TYPE_SLOW_BLINK`）
   - 埋める前のひな形は、必ず `RESULT: FAIL` になる
-- 頑丈さのテスト（`run_robust.sh`）は、追加・変更したパターンに対して `verify_all.sh` が自動で実行する（作る必要はない）。9 バイトすべてにでたらめな値を入れて、出力が 0〜100 に収まり、配列の範囲外アクセス・0 での割り算・無限ループがないかを確かめる（6.8）。落ちたときは、最後に表示される設定（`last case: [TYPE,NUM,INIT_DELAY,BRIGHTNESS,VALUE1..VALUE5]` × 6 出力）を手がかりに、その値でも安全に動くようにファームを直す
-- 決まり（`verify_all.sh` が自動で見つけて実行する）:
-  - 使い方: `run_pattern_<名前>.sh <firmware フォルダ> [ケース数] [シード...]`。`mutate.sh` から `<元フォルダ> <変更後フォルダ> ...` の形で呼ばれたときは、変更後フォルダを調べる
+- 頑丈さのテスト（`python -I tools/modkit.py test robust`）は、追加・変更したパターンに対して `python -I tools/modkit.py verify` が自動で実行する（作る必要はない）。9 バイトすべてにでたらめな値を入れて、出力が 0〜100 に収まり、配列の範囲外アクセス・0 での割り算・無限ループがないかを確かめる（6.8）。落ちたときは、最後に表示される設定（`last case: [TYPE,NUM,INIT_DELAY,BRIGHTNESS,VALUE1..VALUE5]` × 6 出力）を手がかりに、その値でも安全に動くようにファームを直す
+- 決まり（`python -I tools/modkit.py verify` が自動で見つけて実行する）:
+  - 単体実行は `python -I tools/modkit.py test pattern_<名前> --cases 3000 --seeds 1 2 3`、検出力の確認は `python -I tools/modkit.py mutate pattern_<名前>`。名前には英数字とアンダースコアを使う。
   - 最後の行に `RESULT: PASS` / `RESULT: FAIL` を出し、終了コードも 0 / 1 にする
 - テストの考え方: 仕様を、毎ステップ（1 ms）確かめられる性質や式にする。ファームのコードを写すのではなく、仕様から独立に書く。既存パターンと関係があるなら、並べて動かして比べる（例:「ある項目が 0 なら既存パターンと完全に同じ」）。パターンの各段階（明るくなる途中、暗いまま、など）が実際に通っていることを、`cov_a` / `cov_b` などで数えて確かめる
 - `tools/difftest/mutations_pattern_<名前>.txt` に、新しいコードにわざとバグを入れる変異を 5〜10 個書く（書式は `置換前|置換後|main.c の中で何個目か`）。すべて検出されること（`RESULT: FAIL` になること）
 - `tools/difftest/gen.py` は `main.c` から、変数定義（`/** VARIABLES` 〜 `/** VECTOR REMAPPING`）、`ProcessIO` の LED 処理、`LED_` で始まる関数だけを取り出して PC でコンパイルする。**補助関数を追加するときは名前を `LED_` で始め、グローバル変数は VARIABLES の区画に置く**
 
 ### 4.6 設定アプリを変更する
-`app/Form1.cs` を変更します（6.4）。あわせて、アプリのタイトルを公式版と区別できるものにします（6.7）。ビルドは `bash tools/build_app.sh`（`APP_MSBUILD=builtin` を付けると Windows 標準のコンパイラ）。設定アプリを起動中だと exe を上書きできないので、閉じてもらう。
+`app/Form1.cs` を変更します（6.4）。あわせて、アプリのタイトルを公式版と区別できるものにします（6.7）。ビルドは `python -I tools/modkit.py build app`（`$env:APP_MSBUILD='builtin'` を設定すると Windows 標準のコンパイラ）。設定アプリを起動中だと exe を上書きできないので、閉じてもらう。
 
 WebHID 版にも追加すると決めた場合は、`webapp/MMLB6_index_webhid.html` の `PATTERNS`（パターン名と入力欄）と、9 バイトへの詰め方・読み方（`case` で既存パターンごとに書かれている部分）に追加する。WebHID 版は自動テストの対象外なので、実機で設定アプリと同じ値が読み書きできるかを利用者に確かめてもらう。
 
 ### 4.7 まとめて確認する
-- 作業中は `bash tools/verify_all.sh --quick`（数十秒）
-- 完成時は `bash tools/verify_all.sh`（変異テスト込み。数分。バックグラウンドで実行するとよい）
+- 作業中は `python -I tools/modkit.py verify --quick`（数十秒）
+- 完成時は `python -I tools/modkit.py verify`（変異テスト込み。数分。バックグラウンドで実行するとよい）
 - `VERIFY: FAIL` のときは、表示された項目とログ（`tools/difftest/work_verify/`）を見て直す
 - **テストを通すために、既存のテスト・変異リスト・基準（`tools/difftest/baseline/`、`firmware/golden/`、`app/golden/`）を書き換えてはいけない**。例外は次の 1 つだけです
   - 既存の変異（`mutations_led.txt` など）が検出されなくなったときは、まず「何個目」のずれを疑う。変異リストは `main.c` の中で何個目に出てくる文字列かで場所を指すので、追加した `case` に同じ文字列（`LED_cycle_end();` など）があると、指す場所が新しいコード側にずれる。追加したコードより後ろにある出現を指している行だけ、番号を追加分ずらして元の場所を指すように直す。直した理由は記録に残す
-  - `mutations_led.txt` の 4 つ目の欄 `|type=N` は、その変異がパターン N だけに効くこと（パターン N の `case` の中、パターン N だけが使う値の処理、または検出がパターン N に頼っている補助関数の中。例: `LED_duty_cal()` は明滅と回転灯が使うが、検出は明滅による）を示す。わざと変更した既存パターン（6.8 の `changed_patterns.txt`）の変異は、`verify_all.sh` が自動で除く。この欄を消したり、書き換えたりしない
+  - `mutations_led.txt` の 4 つ目の欄 `|type=N` は、その変異がパターン N だけに効くこと（パターン N の `case` の中、パターン N だけが使う値の処理、または検出がパターン N に頼っている補助関数の中。例: `LED_duty_cal()` は明滅と回転灯が使うが、検出は明滅による）を示す。わざと変更した既存パターン（6.8 の `changed_patterns.txt`）の変異は、`python -I tools/modkit.py verify` が自動で除く。この欄を消したり、書き換えたりしない
 
 ### 4.8 実機に書き込む（3 章のとおり了承をもらってから）
-1. 書き込みツールが無ければ `bash tools/build_flash.sh` でビルドする
+1. 書き込みツールが無ければ `python -I tools/modkit.py build flash` でビルドする
 2. `flash/bin/Release/MMLB6_Flash.exe status` で、ボードがつながっていることを確認する
 3. `flash/bin/Release/MMLB6_Flash.exe write firmware/out_nopa/LEDCtrl.hex --no-wait`
    - 必要ならブートモードへの切り替え、消去、書き込み、0x1000〜0x3FFF 全体の照合まで自動で行う（数秒）
@@ -160,9 +159,9 @@ WebHID 版にも追加すると決めた場合は、`webapp/MMLB6_index_webhid.h
 直したい点があれば 4.2 に戻ります。
 
 ### 4.10 仕上げ
-1. 基準を更新する: `cp firmware/out_nopa/LEDCtrl.hex firmware/golden/LEDCtrl_nopa.hex`、`bash tools/build.sh firmware pa` のあと `cp firmware/out_pa/LEDCtrl.hex firmware/golden/LEDCtrl_pa.hex`、`bash tools/check_app_golden.sh --save`。そのあと `firmware/golden/README.txt` を更新する
+1. 基準を更新する: `Copy-Item firmware/out_nopa/LEDCtrl.hex firmware/golden/LEDCtrl_nopa.hex`、`python -I tools/modkit.py build firmware pa` のあと `Copy-Item firmware/out_pa/LEDCtrl.hex firmware/golden/LEDCtrl_pa.hex`、`python -I tools/modkit.py golden app --save`。そのあと `firmware/golden/README.txt` を更新する
 2. README の「発光パターン」の表に追加し、仕様・テスト・実機確認の結果を `docs/<パターン名の英語>.md` に記録する（`docs/` が無ければ作る）
-3. `bash tools/verify_all.sh` をもう一度実行して PASS を確認し、`main` にコミットしてタグ（例: `hw-verified-<バージョン>`）を付ける。利用者には「実機で確認できた版として記録しました」とだけ伝える（4.3）
+3. `python -I tools/modkit.py verify` をもう一度実行して PASS を確認し、`main` にコミットしてタグ（例: `hw-verified-<バージョン>`）を付ける。利用者には「実機で確認できた版として記録しました」とだけ伝える（4.3）
 4. 利用者に、できたもの（`firmware/out_nopa/LEDCtrl.hex`、`app/bin/x86/Release/LED_Controller_for_Models_CT.exe`）の場所と、互換性の注意（6.6）を伝える
 
 ---
@@ -201,7 +200,7 @@ WebHID 版にも追加すると決めた場合は、`webapp/MMLB6_index_webhid.h
 - **ファームを書き込むと EEPROM はすべて消える**（ブートローダーの消去コマンドの仕様）
 
 ### 6.2 ファームウェアの書き方の制約
-- **ソースは ASCII のみ**（コメントも英語）。`python -I tools/check_encoding.py` で確認できる（`verify_all.sh` にも含まれる）
+- **ソースは ASCII のみ**（コメントも英語）。`python -I tools/check_encoding.py` で確認できる（`python -I tools/modkit.py verify` にも含まれる）
 - **C18 は整数の自動拡張をしない**: `BYTE * BYTE` は 8 ビットのままあふれる。`(WORD)a * (WORD)b` のように明示的にキャストする
 - **フラッシュ・設定ビットへの自己書き込みは禁止**（5 章）。保存が必要なら `WriteEEPROM()` だけを使う
 - 明るさは `LED_DUTY_TABLE`（21 段階、`{0,1,2,3,4,5,6,8,10,12,15,18,22,26,31,36,42,50,65,80,100}`）。段階から duty（0〜100）へは `b_para1 = 段階; LED_duty_from_index()`
@@ -214,11 +213,11 @@ WebHID 版にも追加すると決めた場合は、`webapp/MMLB6_index_webhid.h
 - 複数の出力を連動させるパターン（回転灯は 3 出力を 1 組で使う）は難しい。まずは 1 出力で完結する設計を提案する
 
 ### 6.3 C18 と評価版
-- C18 の場所は、`tools/env.sh`（`build.sh`・`verify_all.sh` が読み込む）が自動で探して `C18_DIR` に入れる。順番は、環境変数 `C18_DIR` → `C:\MCC18` → インストーラーの既定（`C:\Program Files (x86)\Microchip\mplabc18\v3.47` など）→ PATH 上の `mcc18`。空白を含むパスでもビルドでき、できる hex は同じ。`doctor.ps1` は見つけた場所を表示する
-- それ以外の場所に入れた場合は、ビルドスクリプトを書き換えずに、`bin`・`h`・`lib` があるフォルダを `C18_DIR` に指定する（例: `C18_DIR='D:\tools\mcc18' bash tools/verify_all.sh`）
+- C18 の場所は、`tools/lib/environment.py` が自動で探す。順番は、環境変数 `C18_DIR` → `C:\MCC18` → インストーラーの既定（`C:\Program Files (x86)\Microchip\mplabc18\v3.47` など）→ PATH 上の `mcc18`。空白を含むパスでもビルドでき、できる hex は同じ。`doctor.ps1` は見つけた場所を表示する
+- それ以外の場所に入れた場合は、ビルドスクリプトを書き換えずに、`bin`・`h`・`lib` があるフォルダを `C18_DIR` に指定する（例: `$env:C18_DIR='D:\tools\mcc18'` で設定してから `python -I tools/modkit.py verify`）
 - 利用者が MPLAB IDE 8 でプロジェクト `firmware/LEDCtrl.mcp` を開く場合、その中のパス（`dir_inc`・`dir_lib`）は `C:\MCC18` のままになっている。C18 が別の場所にあれば、そこに書き換える（IDE の Project > Build Options > Project > Directories でも変えられる）。ビルドスクリプトは `.mcp` を使わないので、IDE を使わなければ変えなくてよい
 - C18 v3.47 の評価版は、60 日を過ぎると procedural abstraction（PA）最適化が使えなくなる。このリポジトリは、最初から PA を使わない（nopa）hex を実機用としているので影響はない
-- `bash tools/build.sh firmware pa` は評価期間中だけの参考用
+- `python -I tools/modkit.py build firmware pa` は評価期間中だけの参考用
 
 ### 6.4 設定アプリ（`app/Form1.cs`）
 - **C# 5 の範囲で書く**（`$"..."`、`?.`、`nameof`、`=>` で書くメソッド本体などは使えない。csproj の `LangVersion` は 5）
@@ -243,13 +242,13 @@ WebHID 版にも追加すると決めた場合は、`webapp/MMLB6_index_webhid.h
   同じ入力欄を 1 つのパターンで 2 回は使えない。足りないときは、デザイナー（`Form1.Designer.cs`）に入力欄を追加する
 - すべての `case` で、使わない入力欄・ラベルの `Visible` を `false` にする（既存の `case` を複製すると漏れにくい）
 
-### 6.5 テストの全体像（`verify_all.sh` が実行するもの）
+### 6.5 テストの全体像（`python -I tools/modkit.py verify` が実行するもの）
 - 基準は `tools/difftest/baseline/`（公開時点のファーム 0.0.5c。公式 Ver005 から、デバッグ用コマンド 0x40 と未使用の変数を除いたもの。光り方と設定の読み書きは Ver005 と同じ）
-- `run.sh`: LED 処理を基準と比べる（パターン 0〜7 だけを乱数で選ぶので、追加パターンは比べない）。`tools/difftest/changed_patterns.txt` に書いた既存パターンは、比べない（その出力は「未設定」に置き換えて動かす。6.8）
-- `run_cmd.sh` / `run_init.sh`: USB コマンド処理・起動時の EEPROM 読み込みを基準と比べる。基準の `OUTPUT_TYPE_MAX` を新しい値に読み替える（`A_OUTPUT_TYPE_MAX`。`verify_all.sh` が `app.h` から自動で設定する）
-- `run_pattern_*.sh`: 追加・変更したパターンごとのテスト（ひな形は `tools/difftest/templates/`）
-- `run_robust.sh`: 追加・変更したパターンの頑丈さのテスト（どんな設定値でも致命的にならないか。6.8）
-- `mutate.sh` + `mutations_*.txt`: テスト自体の検出力
+- `python -I tools/modkit.py test led`: LED 処理を基準と比べる（パターン 0〜7 だけを乱数で選ぶので、追加パターンは比べない）。`tools/difftest/changed_patterns.txt` に書いた既存パターンは、比べない（その出力は「未設定」に置き換えて動かす。6.8）
+- `python -I tools/modkit.py test cmd` / `python -I tools/modkit.py test init`: USB コマンド処理・起動時の EEPROM 読み込みを基準と比べる。基準の `OUTPUT_TYPE_MAX` を新しい値に読み替える（`python -I tools/modkit.py verify` が `app.h` から自動で設定する）
+- `harness_pattern_*.c`: 追加・変更したパターンごとのテスト（ひな形は `tools/difftest/templates/`）
+- `python -I tools/modkit.py test robust`: 追加・変更したパターンの頑丈さのテスト（どんな設定値でも致命的にならないか。6.8）
+- `python -I tools/modkit.py mutate` + `mutations_*.txt`: テスト自体の検出力
 
 ### 6.6 互換性（利用者に伝えること）
 - 設定ファイル（.dat）と EEPROM の並び方は公式と同じ
@@ -296,12 +295,12 @@ WebHID 版にも追加すると決めた場合は、`webapp/MMLB6_index_webhid.h
    - 意味のない値は、消灯か、いちばん近い有効な値として扱う
 4. 公式版との組み合わせでどう見えるかを利用者に説明し、README と `docs/` に記録する
 5. テストは次のとおりにする（**基準・既存のテストの判定・変異リストの中身は書き換えない**。5 章）
-   - `tools/difftest/changed_patterns.txt` を作り、変更したパターン番号と理由を 1 行ずつ書く（例: `2  点滅の点灯中の明るさを半分にした（利用者の依頼、2026-12-07）`。`#` から行末はコメント）。`verify_all.sh` は、そのパターンを基準との比較（`run.sh`）から外し、そのパターンだけに効く変異（`mutations_led.txt` の `|type=N`）も除く。ほかのパターン・USB コマンド・起動時の読み込みは、これまでどおり基準と比べる
-   - 変更したパターンにも、追加パターンと同じように `run_pattern_<名前>.sh` と変異リストを作る（4.5。変更後の仕様を確かめる）
-   - 頑丈さのテスト（`run_robust.sh`）は、変更したパターンにも自動で実行される（上の 3 を確かめる）
+   - `tools/difftest/changed_patterns.txt` を作り、変更したパターン番号と理由を 1 行ずつ書く（例: `2  点滅の点灯中の明るさを半分にした（利用者の依頼、2026-12-07）`。`#` から行末はコメント）。`python -I tools/modkit.py verify` は、そのパターンを基準との比較（`python -I tools/modkit.py test led`）から外し、そのパターンだけに効く変異（`mutations_led.txt` の `|type=N`）も除く。ほかのパターン・USB コマンド・起動時の読み込みは、これまでどおり基準と比べる
+   - 変更したパターンにも、追加パターンと同じように `harness_pattern_<名前>.c` と変異リストを作る（4.5。変更後の仕様を確かめる）
+   - 頑丈さのテスト（`python -I tools/modkit.py test robust`）は、変更したパターンにも自動で実行される（上の 3 を確かめる）
    - 複数のパターンで使う補助関数（`LED_duty_cal()` など）を変えると、そのパターン全部の光り方が変わる。変えたいときは、補助関数を複製して、変更するパターン専用の関数（名前は `LED_` で始める）を作る
 
-新しく追加するパターンでも、2・3 は同じように守る（公式アプリで別のパターンを書いた後の値や、古い設定が残っていることがある）。3 は `run_robust.sh` が自動で確かめる。EEPROM の並び方（6.1）は、どの場合も変えない。
+新しく追加するパターンでも、2・3 は同じように守る（公式アプリで別のパターンを書いた後の値や、古い設定が残っていることがある）。3 は `python -I tools/modkit.py test robust` が自動で確かめる。EEPROM の並び方（6.1）は、どの場合も変えない。
 
 頑丈さのテストについて知っておくこと:
 - 対象は、追加・変更したパターンだけ。変更していない公式のパターンは対象外（基準と同じ動きであることを、差分テストで確かめている）
@@ -318,7 +317,7 @@ WebHID 版にも追加すると決めた場合は、`webapp/MMLB6_index_webhid.h
 | テストで `clang-23: No such file or directory` | LLVM-MinGW の場所のパスが長すぎる（Windows の 260 文字の制限）。ユーザー名がとても長い場合などに起こりうる。LLVM-MinGW の zip を短い場所（例: `C:\llvm-mingw`）に展開してもらい、`LLVM_MINGW_DIR` にその `bin` を指定する |
 | `doctor.ps1` で「C compiler ... cannot build a program」 | 公式の LLVM だけが入っていて Visual Studio が無い。LLVM-MinGW を入れる（表示される winget コマンド） |
 | アプリのビルドで「ファイルがロックされている」 | 設定アプリを閉じてもらう |
-| MSBuild のメッセージが文字化け | `tools/build_app.sh` などを使う（UTF-8 に変換して表示する） |
+| MSBuild のメッセージが文字化け | `python -I tools/modkit.py build app` などを使う（UTF-8 に変換して表示する） |
 | `MMLB6_Flash` が `no MMLB6 device found` | ケーブル（充電専用でないもの）とつなぎ方を確認してもらう |
 | `MMLB6_Flash` が `more than one MMLB6 device` | ボードを 1 台だけにしてもらう |
 | 書き込み後、ボードが USB で認識されない | 利用者に復旧を頼む: USB を抜く → ICSP 端子 J2 の MCLR/Vpp（RA3）ピンを GND につないだまま USB を挿す（回路図 `official/20250430sch.pdf`）→ ブートモードで起動するので、ワイヤーを外してから `write` で書き直す |
